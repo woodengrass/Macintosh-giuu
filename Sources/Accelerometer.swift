@@ -133,9 +133,13 @@ final class Accelerometer {
         defer { IOObjectRelease(driver) }
         let power = IORegistryEntrySetCFProperty(driver, "SensorPropertyPowerState" as CFString, 1 as CFNumber)
         let reporting = IORegistryEntrySetCFProperty(driver, "SensorPropertyReportingState" as CFString, 1 as CFNumber)
-        log.notice("SPU wake: power=\(self.hex(power), privacy: .public) reporting=\(self.hex(reporting), privacy: .public)")
-        guard power != KERN_SUCCESS || reporting != KERN_SUCCESS else { return "已向 SPU 要求啟用回報。" }
-        return "SPU 無法啟用回報（\(hex(power))／\(hex(reporting))）。"
+        // The SPU may accept power and reporting without sending samples. See Sources/spu-report-interval.adr.md
+        let interval = IORegistryEntrySetCFProperty(driver, "ReportInterval" as CFString, 1_000 as CFNumber)
+        log.notice("SPU wake: power=\(self.hex(power), privacy: .public) reporting=\(self.hex(reporting), privacy: .public) interval=\(self.hex(interval), privacy: .public)")
+        guard power == KERN_SUCCESS, reporting == KERN_SUCCESS, interval == KERN_SUCCESS else {
+            return "SPU 無法啟用回報（供電 \(hex(power))、回報 \(hex(reporting))、間隔 \(hex(interval))）。"
+        }
+        return "已向 SPU 要求啟用回報。"
     }
 
     private func hex(_ result: kern_return_t) -> String {
