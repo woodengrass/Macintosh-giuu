@@ -31,7 +31,8 @@ final class Accelerometer {
     var onSample: ((Sample) -> Void)?
     var onBump: ((Sample) -> Void)?
 
-    init() { _ = buffer }
+    private let usage: Int
+    init(usage: Int = 3) { self.usage = usage; _ = buffer }
 
     deinit {
         close()
@@ -49,7 +50,7 @@ final class Accelerometer {
 
         permission = IOHIDCheckAccess(kIOHIDRequestTypeListenEvent)
         guard let service = accelerometerService("AppleSPUHIDDevice") else {
-            status("找不到內建加速度計（AppleSPUHIDDevice 0xFF00/3）")
+            status("找不到內建加速度計（AppleSPUHIDDevice 0xFF00/\(usage)）")
             return
         }
         defer { IOObjectRelease(service) }
@@ -122,7 +123,7 @@ final class Accelerometer {
                 IORegistryEntryCreateCFProperty(service, key as CFString, kCFAllocatorDefault, 0)?
                     .takeRetainedValue() as? Int
             }
-            if property("PrimaryUsagePage") == 0xFF00, property("PrimaryUsage") == 3 { return service }
+            if property("PrimaryUsagePage") == 0xFF00, property("PrimaryUsage") == usage { return service }
             IOObjectRelease(service)
         }
         return nil
@@ -162,7 +163,7 @@ final class Accelerometer {
         let dt = max(0, time - (lastReport ?? time))
         if lastReport == nil || dt > 2 {
             streamStarted = time
-            status("加速度計正在接收資料（g）")
+            status(usage == 3 ? "加速度計正在接收資料（g）" : "陀螺儀正在接收資料（°/s）")
             log.notice("first sample: x=\(vector.x) y=\(vector.y) z=\(vector.z)")
         }
         lastReport = time

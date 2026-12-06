@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>zh-Hant</string>
+	<key>CFBundleDisplayName</key>
+	<string>輕甩傳送</string>
+	<key>CFBundleExecutable</key>
+	<string>Giuu</string>
+	<key>CFBundleIdentifier</key>
+	<string>local.macintosh-giuu.transfer</string>
+	<key>CFBundleName</key>
+	<string>Giuu</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>0.1</string>
+	<key>CFBundleVersion</key>
+	<string>1</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>13.0</string>
+	<key>LSUIElement</key>
+	<true/>
+	<key>NSBluetoothAlwaysUsageDescription</key>
+	<string>尋找附近的 Mac 並交換單次傳送金鑰。</string>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_giuu-xfer._tcp</string>
+	</array>
+	<key>NSContactsUsageDescription</key>
+	<string>將你的「我的名片」備妥為 vCard。</string>
+	<key>NSDownloadsFolderUsageDescription</key>
+	<string>將你接受的檔案儲存到下載項目。</string>
+	<key>NSInputMonitoringUsageDescription</key>
+	<string>使用內建動作感測器辨認輕甩。</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>在鄰近 Mac 之間建立加密傳輸。</string>
+</dict>
+</plist>
