@@ -1,7 +1,7 @@
 # Macintosh-giuu
 
 ## Goals
-- 兩台 Mac 實體碰在一起時（類似 iPhone NameDrop／AirDrop 頭碰頭），互相偵測並傳送檔案或聯絡方式。
+- 兩台 Mac 之間用一個實體手勢（例如頭碰頭、朝對方甩一下）觸發，互相偵測並傳送檔案或聯絡方式；手勢不限於碰撞。
 
 ## Non-goals
 - 目前不支援 iPhone／iOS。
