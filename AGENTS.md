@@ -23,3 +23,8 @@
 - 名片：先在「聯絡人」選自己的卡片並設為「我的名片」，在 giuu 按「我的名片」並允許聯絡人權限；曾拒絕請至「系統設定 → 隱私權與安全性 → 聯絡人」允許後重開。
 - 練習：開啟「練習模式」，按「這是甩」或「這不是甩」標記接下來的整段動作；門檻越低越靈敏；退出前按「匯出動作紀錄…」儲存帶標記的原始加速度、角速度與判定數值。
 - 傳送：關閉練習、拖入／選取檔案或名片，等最近訊號穩定後朝對方輕甩；兩台接近時接收端會顯示邀請，接受後存至 `~/Downloads`，名片另以「聯絡人」開啟。
+
+## 左右揚聲器探針
+
+- 建置（Apple Silicon、macOS 13+）：`bash build-stereo-probe.sh`，產物為 `build/stereo-probe`。
+- 執行：單機 `build/stereo-probe both --mode sequential --band audible --volume 0.03 --pairs 10`；雙機先在接收端執行 `build/stereo-probe listen --mode sequential --band audible`，再在發送端執行 `build/stereo-probe play --mode sequential --band audible --volume 0.03 --pairs 10`；兩端可一同改成 `--band ultrasonic` 或 `--mode simultaneous`（每組含兩輪、交換頻段）；用 `build/stereo-probe devices` 查 `--input` 編號，接收端按 Ctrl-C 印出摘要。
