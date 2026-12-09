@@ -17,6 +17,7 @@
 ## giuu · 輕甩傳送（產品原型）
 
 - 建置（兩台各自執行，Apple Silicon、macOS 13+、Xcode 或 Command Line Tools）：`bash build-giuu.sh`，產物為獨立的 `build/Giuu.app`。
+- 重播實測手勢並驗證判定：`bash tests/replay-flick.sh`（加 `--verbose` 查看接近門檻的原因）。
 - 啟動：`open build/Giuu.app`；關閉視窗後仍在選單列，按 `giuu` 重開；按「結束」離開。
 - 兩台都開啟 Wi-Fi 和藍牙（不必加入同一網路），允許「輕甩傳送」的藍牙、區域網路、接收連入連線與下載項目權限；若被拒，至「系統設定 → 隱私權與安全性」開啟相應權限並重開 App。
 - 傳送端按「檢查權限／重試」；若缺少動作資料，在「系統設定 → 隱私權與安全性 → 輸入監控」加入或啟用 `build/Giuu.app`，結束並重開；純接收端不需動作權限。
