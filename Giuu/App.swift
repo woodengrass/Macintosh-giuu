@@ -21,7 +21,7 @@ func uptime() -> TimeInterval { hostSeconds(mach_absolute_time()) }
   @Published var motion = "尚未啟動"
   @Published var gyroState = ""
   @Published var value = 0.0
-  @Published var threshold = UserDefaults.standard.object(forKey: "threshold") as? Double ?? 0.22 {
+  @Published var threshold = UserDefaults.standard.object(forKey: "threshold") as? Double ?? Flick.defaultThreshold {
     didSet {
       detector.threshold = threshold
       UserDefaults.standard.set(threshold, forKey: "threshold")
@@ -240,9 +240,12 @@ struct Panel: View {
       Text(m.motion + (m.gyroState.isEmpty ? "" : "｜" + m.gyroState)).font(.caption)
       Text(String(format: "水平動作 %.3f g　｜　觸發門檻 %.3f g", m.value, m.threshold)).monospacedDigit()
       HStack {
-        Text("靈敏")
-        Slider(value: $m.threshold, in: 0.08...0.60, step: 0.01)
         Text("遲鈍")
+        Slider(value: Binding(get: { -m.threshold }, set: { m.threshold = -$0 }),
+               in: -0.60 ... -0.08, step: 0.01)
+          .accessibilityLabel("靈敏度")
+          .accessibilityValue(String(format: "觸發門檻 %.2f g", m.threshold))
+        Text("靈敏")
       }
       Text(m.result).font(.callout).textSelection(.enabled)
       HStack {
