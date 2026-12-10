@@ -28,4 +28,5 @@
 ## 左右揚聲器探針
 
 - 建置（Apple Silicon、macOS 13+）：`bash build-stereo-probe.sh`，產物為 `build/stereo-probe`。
-- 執行：單機 `build/stereo-probe both --mode sequential --band audible --volume 0.03 --pairs 10`；雙機先在接收端執行 `build/stereo-probe listen --mode sequential --band audible`，再在發送端執行 `build/stereo-probe play --mode sequential --band audible --volume 0.03 --pairs 10`；兩端可一同改成 `--band ultrasonic` 或 `--mode simultaneous`（每組含兩輪、交換頻段）；用 `build/stereo-probe devices` 查 `--input` 編號，接收端按 Ctrl-C 印出摘要。
+- MacBook Pro（發送端，在專案根目錄）：`bash build-stereo-probe.sh && build/stereo-probe session pro`；兩台任一台可先啟動，紀錄自動存入 Pro 專案內的 `stereo-probe-results/`。
+- MacBook Air（接收端，在已更新的專案根目錄）：`bash build-stereo-probe.sh && build/stereo-probe session air`；跟著畫面將 Air 移到 Pro 左側、再移到右側，每次放好只在 Air 按一次 Return。

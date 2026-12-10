@@ -1,4 +1,5 @@
 build/
+stereo-probe-results/
 .build-stage.*/
 .agent/
 .DS_Store

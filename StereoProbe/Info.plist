@@ -5,6 +5,12 @@
     <key>CFBundleIdentifier</key>
     <string>local.macintosh-giuu.stereo-probe</string>
     <key>NSMicrophoneUsageDescription</key>
-    <string>Measure which of the sending Mac’s two speaker chirps reaches this microphone.</string>
+    <string>讓這台 Mac 聽到發送端左右揚聲器的測試聲，判斷兩台的相對位置。</string>
+    <key>NSLocalNetworkUsageDescription</key>
+    <string>尋找另一台 Mac，自動同步測試並將收音結果傳回發送端。</string>
+    <key>NSBonjourServices</key>
+    <array>
+        <string>_stereo-probe._tcp</string>
+    </array>
 </dict>
 </plist>

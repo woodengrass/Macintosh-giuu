@@ -12,6 +12,7 @@ Usage:
   stereo-probe play   [signal options] [--volume 0.03] [--pairs N]
   stereo-probe listen [signal options] [--input DEVICE_ID] [--seconds N]
   stereo-probe both   [signal options] [--input DEVICE_ID] [--volume 0.03] [--pairs N]
+  stereo-probe session pro|air
 
 Signal options: --band audible|ultrasonic --mode sequential|simultaneous
 Default: audible, sequential; current macOS input/output; run until Ctrl-C.
@@ -25,7 +26,7 @@ Levels/SNR use matched-filter peaks and a local noise baseline. Reflections can 
 The verdict starts after 5 agreeing pairs and needs 80% agreement with |L−R| ≥ 3 dB.
 """
 
-private struct Options {
+struct Options {
     enum Role: String { case play, listen, both }
 
     let role: Role
@@ -86,24 +87,34 @@ private struct Options {
     }
 }
 
-private final class Listener {
+func requireMicrophone(guided: Bool = false, wait: (() throws -> Void)? = nil) throws {
+    let instructions = "請在「系統設定 → 隱私權與安全性 → 麥克風」允許啟動探針的終端機（例如 Terminal／終端機），再重跑 Air 的指令。"
+    if AVCaptureDevice.authorizationStatus(for: .audio) == .notDetermined {
+        print(guided ? "請在麥克風權限視窗按「允許」，讓這台 Mac 聽到測試聲。\n\(instructions)"
+                     : "Waiting for microphone permission…")
+        let permission = DispatchGroup()
+        permission.enter()
+        AVCaptureDevice.requestAccess(for: .audio) { _ in permission.leave() }
+        while permission.wait(timeout: .now()) == .timedOut {
+            if let wait {
+                try wait()
+            } else {
+                RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.05))
+            }
+        }
+    }
+    guard AVCaptureDevice.authorizationStatus(for: .audio) == .authorized else {
+        throw ProbeError(guided ? "Air 沒有麥克風權限。\(instructions)"
+                               : "Microphone permission denied. Allow the terminal or runner in System Settings → Privacy & Security → Microphone, then rerun.")
+    }
+}
+
+final class Listener {
     private let engine = AVAudioEngine()
     private let queue = DispatchQueue(label: "stereo-probe-detector")
     private let detector: Detector
 
-    init(_ options: Options) throws {
-        if AVCaptureDevice.authorizationStatus(for: .audio) == .notDetermined {
-            print("Waiting for microphone permission…")
-            let permission = DispatchGroup()
-            permission.enter()
-            AVCaptureDevice.requestAccess(for: .audio) { _ in permission.leave() }
-            while permission.wait(timeout: .now()) == .timedOut {
-                RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.05))
-            }
-        }
-        guard AVCaptureDevice.authorizationStatus(for: .audio) == .authorized else {
-            throw ProbeError("Microphone permission denied. Allow the terminal or runner in System Settings → Privacy & Security → Microphone, then rerun.")
-        }
+    init(_ options: Options, log: @escaping (String) -> Void = { print($0) }) throws {
         let input = engine.inputNode
         let selected: Device
         if let id = options.input {
@@ -117,13 +128,14 @@ private final class Listener {
         guard selected.streamCount(scope: kAudioObjectPropertyScopeInput) > 0 else {
             throw ProbeError("\(selected.name) has no input streams; run devices again.")
         }
-        try selected.selectInput(on: input)
+        try selected.select(on: input)
         let format = input.outputFormat(forBus: 0)
         guard format.channelCount > 0, format.sampleRate > 0 else { throw ProbeError("Input has no active format.") }
         try options.band.check(sampleRate: format.sampleRate)
         let detector = Detector(sampleRate: format.sampleRate, band: options.band, mode: options.mode,
-                                swapSweeps: options.swapSweeps)
+                                swapSweeps: options.swapSweeps, log: log)
         self.detector = detector
+        log("Input: \(selected.name) [\(selected.id)], \(Int(format.sampleRate)) Hz, channel 1 of \(format.channelCount)")
         input.installTap(onBus: 0, bufferSize: 1_024, format: format) { [queue] buffer, time in
             guard buffer.frameLength > 0, let channel = buffer.floatChannelData?[0] else { return }
             let count = Int(buffer.frameLength)
@@ -134,31 +146,38 @@ private final class Listener {
             let frame = time.isSampleTimeValid ? time.sampleTime : nil
             queue.async { detector.receive(samples, startingAt: frame) }
         }
-        try engine.start()
-        let device = try Device.current(on: input)
-        if device.id != selected.id {
-            throw ProbeError("Requested input \(selected.id), but Core Audio opened \(device.id).")
+        do {
+            try engine.start()
+            let device = try Device.current(on: input)
+            guard device.id == selected.id else {
+                throw ProbeError("Requested input \(selected.id), but Core Audio opened \(device.id).")
+            }
+        } catch {
+            engine.stop()
+            input.removeTap(onBus: 0)
+            throw error
         }
-        print("Input: \(device.name) [\(device.id)], \(Int(format.sampleRate)) Hz, channel 1 of \(format.channelCount)")
     }
 
     var isRunning: Bool { engine.isRunning }
 
-    func stop() {
+    @discardableResult
+    func stop() -> PairResult {
         engine.stop()
         engine.inputNode.removeTap(onBus: 0)
-        queue.sync { detector.finish() }
+        return queue.sync { detector.finish() }
     }
 }
 
-private final class Playback {
+final class Playback {
     private let engine = AVAudioEngine()
     private let player = AVAudioPlayerNode()
     private let pair: AVAudioPCMBuffer
     private(set) var finished = false
 
-    init(_ options: Options) throws {
+    init(_ options: Options, device: Device? = nil) throws {
         let output = engine.outputNode
+        try device?.select(on: output)
         let hardware = output.outputFormat(forBus: 0)
         guard hardware.channelCount == 2, hardware.sampleRate > 0,
               let layout = AVAudioChannelLayout(layoutTag: kAudioChannelLayoutTag_Stereo) else {
@@ -170,8 +189,16 @@ private final class Playback {
         engine.attach(player)
         engine.connect(player, to: output, format: format)
         try engine.start()
-        let device = try Device.current(on: output)
-        print("Output: \(device.name) [\(device.id)], \(Int(format.sampleRate)) Hz, stereo; HAL preferred channels: \(device.stereoChannels)")
+        do {
+            let current = try Device.current(on: output)
+            if let device, current.id != device.id {
+                throw ProbeError("無法使用 Pro 的內建揚聲器。")
+            }
+            print("Output: \(current.name) [\(current.id)], \(Int(format.sampleRate)) Hz, stereo; HAL preferred channels: \(current.stereoChannels)")
+        } catch {
+            engine.stop()
+            throw error
+        }
     }
 
     var isRunning: Bool { engine.isRunning }
@@ -206,6 +233,7 @@ private func run(_ options: Options) throws {
         let ranges = options.band.split.map { "\(Int($0.0))–\(Int($0.1)) Hz" }
         print("\(options.role.rawValue) simultaneous: A \(ranges[0]), B \(ranges[1]); L=A/R=B then L=B/R=A.")
     }
+    if options.listens { try requireMicrophone() }
     let listener = try options.listens ? Listener(options) : nil
     defer { listener?.stop() }
     let playback = try options.plays ? Playback(options) : nil
@@ -238,6 +266,11 @@ let arguments = Array(CommandLine.arguments.dropFirst())
 do {
     if arguments == ["--help"] || arguments == ["-h"] {
         print(usage)
+    } else if arguments.first == "session" {
+        guard arguments.count == 2, let role = SessionRole(rawValue: arguments[1]) else {
+            throw ProbeError("請執行 stereo-probe session pro（發送）或 stereo-probe session air（接收）。")
+        }
+        try runSession(role)
     } else if arguments == ["devices"] {
         for device in try Device.all() {
             let input = device.streamCount(scope: kAudioObjectPropertyScopeInput) > 0

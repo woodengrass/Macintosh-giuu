@@ -18,6 +18,7 @@ final class Detector {
     }
 
     private let pairer: Pairer
+    private let log: (String) -> Void
     private let sampleRate: Double
     private let chirps: [Chirp]
     private let window: Int
@@ -32,11 +33,12 @@ final class Detector {
     private var inputFrames = 0
     private var inputPeak: Float = 0
 
-    init(sampleRate: Double, band: Band, mode: Mode, swapSweeps: Bool) {
+    init(sampleRate: Double, band: Band, mode: Mode, swapSweeps: Bool, log: @escaping (String) -> Void) {
         self.sampleRate = sampleRate
+        self.log = log
         switch mode {
-        case .sequential: pairer = SequentialPairs(sampleRate: sampleRate)
-        case .simultaneous: pairer = SimultaneousPairs(sampleRate: sampleRate)
+        case .sequential: pairer = SequentialPairs(sampleRate: sampleRate, log: log)
+        case .simultaneous: pairer = SimultaneousPairs(sampleRate: sampleRate, log: log)
         }
         chirps = mode.chirps(sampleRate: sampleRate, band: band, swapSweeps: swapSweeps)
         window = chirps[0].sine.count
@@ -55,7 +57,7 @@ final class Detector {
         let start = sampleTime ?? expectedFrame ?? 0
         if start != expectedFrame {
             if expectedFrame != nil {
-                print("Input clock discontinuity; resynchronizing.")
+                log("Input clock discontinuity; resynchronizing.")
                 flush()
             }
             samples.removeAll(keepingCapacity: true)
@@ -131,11 +133,12 @@ final class Detector {
         pairer.flush()
     }
 
-    func finish() {
+    func finish() -> PairResult {
         flush()
         let peaks = highestLevels.map { String(format: "%.1f", $0) }.joined(separator: " / ")
-        print(String(format: "%@ | Mic %.1f s, peak %.1f dBFS | Template peaks %@ dBFS",
-                     pairer.summary, Double(inputFrames) / sampleRate, decibels(inputPeak * inputPeak), peaks))
+        log(String(format: "%@ | Mic %.1f s, peak %.1f dBFS | Template peaks %@ dBFS",
+                   pairer.summary, Double(inputFrames) / sampleRate, decibels(inputPeak * inputPeak), peaks))
+        return pairer.result
     }
 }
 

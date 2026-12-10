@@ -1,6 +1,6 @@
 import AVFoundation
 
-enum Band: String {
+enum Band: String, Codable {
     case audible, ultrasonic
 
     var frequencies: (Double, Double) {
@@ -28,11 +28,11 @@ enum Band: String {
     }
 }
 
-enum Side: Int, CaseIterable {
+enum Side: Int, CaseIterable, Codable {
     case left, right
 }
 
-enum Mode: String {
+enum Mode: String, Codable {
     case sequential, simultaneous
 
     func chirps(sampleRate: Double, band: Band, swapSweeps: Bool) -> [Chirp] {

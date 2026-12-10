@@ -4,6 +4,12 @@ protocol Pairer: AnyObject {
     func accept(_ match: Match)
     func flush()
     var summary: String { get }
+    var result: PairResult { get }
+}
+
+struct PairResult: Codable {
+    let pairs: Int
+    let side: Side?
 }
 
 private let pairTolerance = 0.008
@@ -24,14 +30,18 @@ private struct Verdict {
     private(set) var count = 0
     private var left = 0
     private var right = 0
+    private var consistency: Double { count == 0 ? 0 : Double(max(left, right)) / Double(count) }
+    var result: PairResult {
+        let side: Side? = max(left, right) >= 5 && consistency >= 0.8
+            ? (left >= right ? .left : .right) : nil
+        return PairResult(pairs: count, side: side)
+    }
 
     mutating func record(_ difference: Float) -> String {
         count += 1
         if difference >= 3 { left += 1 }
         if difference <= -3 { right += 1 }
-        let agree = max(left, right)
-        let consistency = Double(agree) / Double(count)
-        let verdict = agree >= 5 && consistency >= 0.8 ? (left >= right ? "左" : "右") : "無法判斷"
+        let verdict = result.side.map { $0 == .left ? "左" : "右" } ?? "無法判斷"
         return String(format: "%@ (%.0f%%; 左 %d / 右 %d / 中立 %d)",
                       verdict, 100 * consistency, left, right, count - left - right)
     }
@@ -39,11 +49,15 @@ private struct Verdict {
 
 final class SequentialPairs: Pairer {
     private let sampleRate: Double
+    private let log: (String) -> Void
     private var leftCandidates: [Match] = []
     private var singleCount = 0
     private var verdict = Verdict()
 
-    init(sampleRate: Double) { self.sampleRate = sampleRate }
+    init(sampleRate: Double, log: @escaping (String) -> Void) {
+        self.sampleRate = sampleRate
+        self.log = log
+    }
 
     func accept(_ match: Match) {
         while let left = leftCandidates.first,
@@ -58,7 +72,7 @@ final class SequentialPairs: Pairer {
             let delta = Double(match.frame - left.frame) / sampleRate - Chirp.spacing
             let reading = Reading(left: left, right: match, delta: delta)
             let result = verdict.record(reading.difference)
-            print(String(format: "#%02d %@ | %@", verdict.count, reading.line, result))
+            log(String(format: "#%02d %@ | %@", verdict.count, reading.line, result))
             leftCandidates.removeFirst()
         } else {
             singleCount += 1
@@ -71,6 +85,7 @@ final class SequentialPairs: Pairer {
     }
 
     var summary: String { "Received \(verdict.count) pairs, \(singleCount) unpaired candidates" }
+    var result: PairResult { verdict.result }
 }
 
 final class SimultaneousPairs: Pairer {
@@ -81,6 +96,7 @@ final class SimultaneousPairs: Pairer {
     }
 
     private let sampleRate: Double
+    private let log: (String) -> Void
     private let cadenceTolerance = 0.025
     private var candidates: [Match] = []
     private var pendingRounds: [Round] = []
@@ -89,7 +105,10 @@ final class SimultaneousPairs: Pairer {
     private var singleCount = 0
     private var verdict = Verdict()
 
-    init(sampleRate: Double) { self.sampleRate = sampleRate }
+    init(sampleRate: Double, log: @escaping (String) -> Void) {
+        self.sampleRate = sampleRate
+        self.log = log
+    }
 
     func accept(_ match: Match) {
         // A and B peak windows finish independently, so hits can be emitted out of frame order.
@@ -151,7 +170,7 @@ final class SimultaneousPairs: Pairer {
 
     private func report(_ round: Round, previous: Round?) {
         rounds += 1
-        print(String(format: "Round %02d %@ | %@", rounds, round.swapped ? "L=B R=A" : "L=A R=B", round.reading.line))
+        log(String(format: "Round %02d %@ | %@", rounds, round.swapped ? "L=B R=A" : "L=A R=B", round.reading.line))
         if round.swapped, let previous, !previous.swapped {
             report(previous.reading, round.reading)
         }
@@ -165,8 +184,8 @@ final class SimultaneousPairs: Pairer {
         let aDifference = first.left.level - swapped.right.level
         let bDifference = swapped.left.level - first.right.level
         let result = verdict.record(difference)
-        print(String(format: "Swap %02d mean L−R %+.1f dB | mean Δt(R−L) %+.3f ms | same-band L−R A %+.1f B %+.1f dB | %@",
-                     verdict.count, difference, delta * 1_000, aDifference, bDifference, result))
+        log(String(format: "Swap %02d mean L−R %+.1f dB | mean Δt(R−L) %+.3f ms | same-band L−R A %+.1f B %+.1f dB | %@",
+                   verdict.count, difference, delta * 1_000, aDifference, bDifference, result))
     }
 
     func flush() {
@@ -177,4 +196,5 @@ final class SimultaneousPairs: Pairer {
     }
 
     var summary: String { "Received \(rounds) rounds, \(verdict.count) swapped pairs, \(singleCount) unpaired candidates" }
+    var result: PairResult { verdict.result }
 }
